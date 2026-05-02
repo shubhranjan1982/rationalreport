@@ -5,7 +5,23 @@ const path = require('path');
 const fetch = require('node-fetch');
 const multer = require('multer');
 const { query, queryOne } = require('../config/database');
-const { requireActiveSubscription, getClientId } = require('../middleware/auth');
+const { requireActiveSubscription, requireOwnerAuth, getClientId } = require('../middleware/auth');
+const { runCodeScan } = require('../services/codeScanAgent');
+
+/** Owner-only: AI scans TradeBot Pro codebase + Node syntax check; returns structured errors/warnings. */
+router.post('/scan-codebase', requireOwnerAuth, async (req, res) => {
+  try {
+    const settings = await getAISettings(null);
+    if (!settings || !settings.ai_api_key) {
+      return res.status(400).json({ message: 'AI API Key not configured. Go to Settings to set it up.' });
+    }
+    const result = await runCodeScan(callAI, settings);
+    res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Scan failed', error: err.message });
+  }
+});
 
 router.use(requireActiveSubscription);
 
